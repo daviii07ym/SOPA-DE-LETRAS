@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>SOPA DE LETRAS: MONITORES CRT</title>
+  <style>
+    :root{--accent:#1f7a8c;--found:#ff7eb9;--bg:#ffffff}
+    body{font-family:Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial; background:var(--bg); color:#0b1320; margin:0; padding:24px; -webkit-user-select:none; user-select:none}
+    .container{max-width:1100px;margin:0 auto}
+    header{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+    h1{font-size:24px;letter-spacing:0.6px;margin:0}
+    p.lead{margin:6px 0 0; color:#374151}
+    .layout{display:grid;grid-template-columns: 1fr 360px;gap:20px}
+    .grid-wrap{background:#fff;border:2px solid #e6eef1;padding:18px;border-radius:10px;box-shadow:0 6px 18px rgba(11,19,32,0.04)}
+    table.grid{border-collapse:collapse;margin:0 auto;font-family:monospace;}
+    table.grid td{width:28px;height:28px;text-align:center;vertical-align:middle;border-radius:4px;font-weight:700;font-size:16px;color:#0b1320}
+    td.cell{transition:background .12s, color .12s; cursor:default}
+    td.cell.sel{background:var(--found); color:#000}
+    td.cell.found{background:var(--found); color:#000}
+    .words{background:#fff;border:2px solid #e6eef1;padding:18px;border-radius:10px}
+    .words h2{margin:0 0 8px;font-size:16px}
+    ul.word-list{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
+    ul.word-list li{padding:6px 8px;border-radius:6px;background:#f8fafc;cursor:pointer;border:1px solid transparent;display:flex;align-items:center;justify-content:space-between}
+    ul.word-list li.found{background:var(--found);font-weight:700;text-decoration:line-through;position:relative}
+    ul.word-list li.found::after{content:'✔';color:#000;margin-left:8px;font-weight:bold}
+    .controls{display:flex;gap:8px;margin-top:12px}
+    button{background:var(--accent);color:#fff;border:none;padding:8px 12px;border-radius:8px;cursor:pointer}
+    button.ghost{background:#eef6f8;color:var(--accent);border:1px solid #d6eef1}
+    footer{margin-top:16px;color:#6b7280;font-size:13px}
+    @media (max-width:900px){.layout{grid-template-columns:1fr} .words{order:2}}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>SOPA DE LETRAS: “MONITORES CRT”</h1>
+        <p class="lead">Buscá las 50 palabras técnicas relacionadas a monitores CRT. Seleccioná letras arrastrando el cursor para marcarlas en rosa; si coinciden con una palabra, quedará marcada como encontrada.</p>
+      </div>
+      <div>
+        <button id="printBtn">Imprimir</button>
+      </div>
+    </header>
+
+    <div class="layout">
+      <div class="grid-wrap">
+        <div id="gridContainer" aria-label="Sopa de letras"></div>
+      </div>
+
+      <aside class="words">
+        <h2>Palabras (50)</h2>
+        <ul id="wordList" class="word-list"></ul>
+        <div class="controls">
+          <button id="revealAll" class="ghost">Mostrar todas</button>
+          <button id="resetBtn">Reiniciar</button>
+        </div>
+        <footer>
+          <small>Arrastrá sobre las letras para seleccionarlas (o hacé clic una por una). Las selecciones quedan en rosa; si forman una palabra válida, la palabra se tacha y recibe un ✔.</small>
+        </footer>
+      </aside>
+    </div>
+  </div>
+
+  <script>
+    const WORDS = [
+      'FLYBACK','ACUADAG','REJILLA','DEFLEXION','ELECTRONES','FOSFORO','PANTALLA','SINCRONIZACION','VOLTAJE','COLOR',
+      'BRILLO','FUENTE','BARRIDO','TENSION','IMAGEN','TRANSFORMADOR','RECTIFICADOR','GEOMETRIA','CANON','VERTICAL',
+      'HORIZONTAL','VGA','CONVERSION','CIRCUITO','VIDEO','SINCRONIA','ENFOQUE','BOBINA','TARJETA','PRINCIPAL',
+      'ALTO','FRECUENCIA','DESMAGNETIZACION','CONMUTADA','LINEALES','EFICIENCIA','FILTRO','CONTROLADOR','INTERRUPTOR','POTENCIOMETRO',
+      'FUSIBLE','FOSFOROS','SINCRONIZAR','ENTRADA','SALIDA','GENERACION','PALETAS','ROJO','VERDE','AZUL'
+    ];
+
+    const SIZE = 25;
+    const grid = Array.from({length: SIZE}, ()=>Array.from({length: SIZE}, ()=>' '));
+    const placements = [];
+
+    const DIRS = [[0,1],[1,0],[0,-1],[-1,0],[1,1],[-1,1],[1,-1],[-1,-1]];
+
+    function randInt(n){return Math.floor(Math.random()*n)}
+
+    function canPlace(word, r, c, dr, dc){
+      for(let i=0;i<word.length;i++){
+        const rr = r + dr*i, cc = c + dc*i;
+        if(rr<0||rr>=SIZE||cc<0||cc>=SIZE) return false;
+        const ch = grid[rr][cc];
+        if(ch!==' ' && ch!==word[i]) return false;
+      }
+      return true;
+    }
+
+    function placeWord(word){
+      const reversed = Math.random() < 0.35;
+      const w = reversed ? word.split('').reverse().join('') : word;
+      const attempts = 600;
+      for(let a=0;a<attempts;a++){
+        const dir = DIRS[randInt(DIRS.length)];
+        const dr = dir[0], dc = dir[1];
+        const maxR = dr===1 ? SIZE - w.length : SIZE - 1;
+        const minR = dr===-1 ? w.length-1 : 0;
+        const maxC = dc===1 ? SIZE - w.length : SIZE - 1;
+        const minC = dc===-1 ? w.length-1 : 0;
+        const r = randInt(maxR - minR + 1) + minR;
+        const c = randInt(maxC - minC + 1) + minC;
+        if(canPlace(w, r, c, dr, dc)){
+          for(let i=0;i<w.length;i++){
+            grid[r + dr*i][c + dc*i] = w[i];
+          }
+          placements.push({word, r, c, dr, dc, len:w.length});
+          return true;
+        }
+      }
+      return false;
+    }
+
+    function fillGrid(){
+      const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+      for(let i=0;i<SIZE;i++){
+        for(let j=0;j<SIZE;j++){
+          if(grid[i][j]===' ') grid[i][j] = letters[randInt(letters.length)];
+        }
+      }
+    }
+
+    function render(){
+      const container = document.getElementById('gridContainer');
+      container.innerHTML = '';
+      const table = document.createElement('table');
+      table.className = 'grid';
+      const tbody = document.createElement('tbody');
+      for(let r=0;r<SIZE;r++){
+        const tr = document.createElement('tr');
+        for(let c=0;c<SIZE;c++){
+          const td = document.createElement('td');
+          td.className = 'cell';
+          td.dataset.r = r; td.dataset.c = c;
+          td.textContent = grid[r][c];
+          td.addEventListener('mousedown', startSelection);
+          td.addEventListener('mouseenter', extendSelection);
+          td.addEventListener('click', singleClick);
+          tr.appendChild(td);
+        }
+        tbody.appendChild(tr);
+      }
+      table.appendChild(tbody);
+      container.appendChild(table);
+
+      // mouseup on whole document to finish selection
+      document.addEventListener('mouseup', endSelection);
+      // touch support
+      document.addEventListener('touchend', endSelection);
+    }
+
+    function renderWordList(){
+      const ul = document.getElementById('wordList');
+      ul.innerHTML = '';
+      WORDS.forEach((w, idx)=>{
+        const li = document.createElement('li');
+        li.textContent = w;
+        li.dataset.idx = idx;
+        li.addEventListener('click', ()=>toggleHighlight(idx));
+        ul.appendChild(li);
+      });
+    }
+
+    // Selection logic
+    let selecting = false;
+    let selection = []; // array of {r,c,td}
+
+    function startSelection(e){
+      e.preventDefault();
+      selecting = true;
+      clearSelection();
+      const td = e.currentTarget;
+      selection.push(cellFromTd(td));
+      td.classList.add('sel');
+    }
+
+    function extendSelection(e){
+      if(!selecting) return;
+      const td = e.currentTarget;
+      const cell = cellFromTd(td);
+      const last = selection[selection.length-1];
+      // avoid duplicates
+      if(last && last.r===cell.r && last.c===cell.c) return;
+      selection.push(cell);
+      td.classList.add('sel');
+    }
+
+    function singleClick(e){
+      // allow single-cell marking
+      const td = e.currentTarget;
+      td.classList.toggle('sel');
+      // if toggled on, add to selection and check
+      if(td.classList.contains('sel')){
+        selection = [cellFromTd(td)];
+        checkSelection();
+      } else {
+        selection = [];
+      }
+    }
+
+    function endSelection(e){
+      if(!selecting && selection.length===0) return;
+      selecting = false;
+      checkSelection();
+    }
+
+    function cellFromTd(td){
+      return {r:parseInt(td.dataset.r,10), c:parseInt(td.dataset.c,10), td};
+    }
+
+    function clearSelection(){
+      document.querySelectorAll('td.cell.sel').forEach(td=>td.classList.remove('sel'));
+      selection = [];
+    }
+
+    function checkSelection(){
+      if(selection.length===0) return;
+      // build string in order of selection
+      const forward = selection.map(s=>s.td.textContent).join('');
+      const reversed = forward.split('').reverse().join('');
+      // also build by coordinates if selection is in straight line, allow detection of contiguous lines both ways
+      let foundIndex = -1;
+      for(let i=0;i<WORDS.length;i++){
+        if(WORDS[i]===forward || WORDS[i]===reversed){ foundIndex=i; break; }
+      }
+
+      // if found, mark cells as found and mark word
+      if(foundIndex>=0){
+        // mark word li
+        const li = document.querySelector(`#wordList li[data-idx='${foundIndex}']`);
+        if(li && !li.classList.contains('found')) li.classList.add('found');
+        // mark cells as found
+        selection.forEach(s=>s.td.classList.add('found'));
+      } else {
+        // leave selection as pink (sel class) so user can manually mark
+        // do nothing else
+      }
+      // reset selection array so next drag starts fresh
+      selection = [];
+    }
+
+    function toggleHighlight(idx){
+      const placement = placements[idx];
+      if(!placement) return;
+      const li = document.querySelector(`#wordList li[data-idx='${idx}']`);
+      const already = li.classList.contains('found');
+      if(already){
+        li.classList.remove('found');
+        for(let i=0;i<placement.len;i++){
+          const r = placement.r + placement.dr*i;
+          const c = placement.c + placement.dc*i;
+          const td = document.querySelector(`td.cell[data-r='${r}'][data-c='${c}']`);
+          if(td) td.classList.remove('found');
+        }
+      } else {
+        li.classList.add('found');
+        for(let i=0;i<placement.len;i++){
+          const r = placement.r + placement.dr*i;
+          const c = placement.c + placement.dc*i;
+          const td = document.querySelector(`td.cell[data-r='${r}'][data-c='${c}']`);
+          if(td) td.classList.add('found');
+        }
+      }
+    }
+
+    function revealAll(){
+      document.querySelectorAll('#wordList li').forEach(li=>li.classList.add('found'));
+      placements.forEach(pl=>{
+        for(let i=0;i<pl.len;i++){
+          const r = pl.r + pl.dr*i;
+          const c = pl.c + pl.dc*i;
+          const td = document.querySelector(`td.cell[data-r='${r}'][data-c='${c}']`);
+          if(td) td.classList.add('found');
+        }
+      });
+    }
+
+    function resetAll(){
+      for(let i=0;i<SIZE;i++) for(let j=0;j<SIZE;j++) grid[i][j]=' ';
+      placements.length = 0;
+      init();
+    }
+
+    function init(){
+      const list = WORDS.slice().sort(()=>Math.random()-0.5);
+      for(const w of list){
+        const ok = placeWord(w);
+        if(!ok){
+          for(let r=0;r<SIZE;r++){
+            for(let c=0;c<=SIZE-w.length;c++){
+              if(canPlace(w, r, c, 0, 1)){
+                for(let i=0;i<w.length;i++) grid[r][c+i]=w[i];
+                placements.push({word:w,r,c,dr:0,dc:1,len:w.length});
+                r=SIZE; break;
+              }
+            }
+          }
+        }
+      }
+      fillGrid();
+      render();
+      renderWordList();
+    }
+
+    document.getElementById('revealAll').addEventListener('click', revealAll);
+    document.getElementById('resetBtn').addEventListener('click', resetAll);
+    document.getElementById('printBtn').addEventListener('click', ()=>window.print());
+
+    init();
+  </script>
+</body>
+</html>
